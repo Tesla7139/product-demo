@@ -23,6 +23,8 @@ type Branding = {
   logo: string | null;
   currency: string | null;
   products: DemoProductOut[];
+  /** The store's add-ons (accessories, straps, extras…) for upsell slots; empty when it has none. */
+  upsells: DemoProductOut[];
 };
 
 // --- simple in-memory cache (per server instance) ---
@@ -46,6 +48,11 @@ const MAX_JSON_BYTES = 3_000_000;
 // Fetch more than we show: stores list newest first, and fresh listings often
 // have no photos yet, so we need spares to fill the 8 slots with imaged products.
 const FETCH_LIMIT = 30;
+// Products the demo wants, all with different titles (cart + cross-sell row), and how
+// many catalogue pages we'll read to find them. Some stores list each size/colour as
+// its own product under one title (jaipur.watch's first 30 are only 4 watches).
+const TARGET_PRODUCTS = 8;
+const MAX_PAGES = 5;
 
 // Many stores (Cloudflare/WAF) block generic bot User-Agents — even for the
 // public /products.json — so present as a real browser to read public data.
@@ -110,6 +117,11 @@ async function readCapped(res: Response, htmlHead: boolean): Promise<string | nu
   return out;
 }
 
+/** One log line per outbound read, so a store that comes back empty shows which step it blocked. */
+function trace(step: string, url: string, outcome: string) {
+  console.log(`[demo] ${step} ${url} -> ${outcome}`);
+}
+
 async function tryFetch(url: string, accept: string, htmlHead: boolean): Promise<string | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
@@ -120,9 +132,12 @@ async function tryFetch(url: string, accept: string, htmlHead: boolean): Promise
       headers: { ...BROWSER_HEADERS, Accept: accept },
     });
     const text = await readCapped(res, htmlHead);
-    if (text && isChallenge(text)) return null; // let curl handle it
+    const challenged = !!text && isChallenge(text);
+    trace("fetch", url, `${res.status} ${text?.length ?? 0}B${challenged ? " challenge" : ""} cf-mitigated=${res.headers.get("cf-mitigated") ?? "-"}`);
+    if (challenged) return null; // let curl handle it
     return text;
-  } catch {
+  } catch (e) {
+    trace("fetch", url, `error ${(e as Error).name}: ${(e as Error).message}`);
     return null;
   } finally {
     clearTimeout(timer);
@@ -149,9 +164,12 @@ async function curlFetch(url: string, accept: string): Promise<string | null> {
       ],
       { maxBuffer: MAX_JSON_BYTES + 200_000, timeout: FETCH_TIMEOUT + 6000 }
     );
-    if (!stdout || isChallenge(stdout)) return null;
+    const challenged = !!stdout && isChallenge(stdout);
+    trace("curl", url, `${stdout?.length ?? 0}B${challenged ? " challenge" : ""}`);
+    if (!stdout || challenged) return null;
     return stdout;
-  } catch {
+  } catch (e) {
+    trace("curl", url, `error ${(e as Error).message.split("\n")[0]}`);
     return null;
   }
 }
@@ -172,19 +190,23 @@ async function jinaFetch(url: string, format?: "html", deadline?: number): Promi
   // Whatever is left of the phase budget, capped at one call's worth. Too little
   // left to finish a read is not worth spending, so bail rather than stall.
   const budget = deadline ? Math.min(JINA_TIMEOUT, deadline - Date.now()) : JINA_TIMEOUT;
-  if (budget < 3000) return null;
+  if (budget < 3000) { trace("jina", url, `skipped, ${budget}ms budget left`); return null; }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), budget);
+  const started = Date.now();
   try {
     const headers: Record<string, string> = { "User-Agent": BROWSER_HEADERS["User-Agent"] };
     if (format) headers["X-Return-Format"] = format;
     if (JINA_KEY) headers["Authorization"] = `Bearer ${JINA_KEY}`;
     const res = await fetch(`https://r.jina.ai/${url}`, { signal: controller.signal, headers });
-    if (!res.ok) return null;
     const text = await res.text();
-    if (!text || isChallenge(text)) return null;
+    const challenged = !!text && isChallenge(text);
+    trace("jina", url, `${res.status} ${text.length}B in ${Date.now() - started}ms key=${JINA_KEY ? "yes" : "no"}${challenged ? " challenge" : ""}${res.ok ? "" : ` body=${text.slice(0, 200).replace(/\s+/g, " ")}`}`);
+    if (!res.ok) return null;
+    if (!text || challenged) return null;
     return text;
-  } catch {
+  } catch (e) {
+    trace("jina", url, `error ${(e as Error).name} after ${Date.now() - started}ms`);
     return null;
   } finally {
     clearTimeout(timer);
@@ -221,6 +243,75 @@ async function directJson(url: string): Promise<unknown | null> {
   );
 }
 
+function rawProducts(json: unknown): unknown[] {
+  return json && typeof json === "object" && Array.isArray((json as { products?: unknown }).products)
+    ? (json as { products: unknown[] }).products
+    : [];
+}
+
+/**
+ * When the first page of a Shopify feed holds fewer than TARGET_PRODUCTS distinct
+ * titles (repeat listings of one item), read the following pages until there are
+ * enough, the feed runs out, or MAX_PAGES. Direct fetches only: Jina is rate-limited.
+ */
+async function topUpPages(feedUrl: string, first: unknown): Promise<unknown> {
+  let all = rawProducts(first);
+  let lastLen = all.length;
+  for (let page = 2; page <= MAX_PAGES; page++) {
+    if (lastLen < FETCH_LIMIT) break; // short page = end of the feed
+    if (parseProducts({ products: all }).length >= TARGET_PRODUCTS) break;
+    const next = rawProducts(await directJson(`${feedUrl}&page=${page}`));
+    trace("page", feedUrl, `page ${page}: ${next.length} products`);
+    if (next.length === 0) break;
+    all = all.concat(next);
+    lastLen = next.length;
+  }
+  return { products: all };
+}
+
+// Collections that hold add-ons rather than the store's main products, matched on
+// whole words of the handle: "accessories", "watch-straps", "add-ons", "extras"…
+const ADDON_COLLECTION = /(^|-)(accessor(y|ies)|add-?ons?|addons?|extras?|straps?|refills?)(-|$)/i;
+const MAX_ADDON_COLLECTIONS = 2;
+// Add-ons returned for the upsell engine, which keeps those priced well under the order
+// (pickUpsells) — so return plenty to choose from.
+const MAX_ADDONS = 20;
+
+/**
+ * Upsell products: what's in the store's add-on collections (jaipur.watch: clocks,
+ * watch rolls and keychains in "accessories", leather straps in "straps"), so the
+ * upsell slots offer something to go with the order instead of another main item.
+ * Interleaves up to two collections for variety. Empty when the store has none.
+ */
+async function addonProducts(origin: string, collectionsJson: unknown): Promise<DemoProductOut[]> {
+  const list =
+    collectionsJson && typeof collectionsJson === "object" && Array.isArray((collectionsJson as { collections?: unknown }).collections)
+      ? (collectionsJson as { collections: { handle?: string; products_count?: number }[] }).collections
+      : [];
+  const handles = list
+    .filter((c) => c.handle && ADDON_COLLECTION.test(c.handle) && c.products_count !== 0)
+    .map((c) => c.handle as string)
+    .slice(0, MAX_ADDON_COLLECTIONS);
+  if (handles.length === 0) return [];
+  const groups = await Promise.all(
+    handles.map(async (h) => parseProducts(await directJson(`${origin}/collections/${h}/products.json?limit=${FETCH_LIMIT}`), MAX_ADDONS))
+  );
+  trace("addons", origin, handles.map((h, i) => `${h}: ${groups[i].length}`).join(", "));
+  const seen = new Set<string>();
+  const out: DemoProductOut[] = [];
+  for (let i = 0; out.length < MAX_ADDONS && groups.some((g) => i < g.length); i++) {
+    for (const g of groups) {
+      const p = g[i];
+      if (!p || p.price <= 0) continue;
+      const k = p.title.trim().toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(p);
+    }
+  }
+  return out.slice(0, MAX_ADDONS);
+}
+
 /** Jina-only (headless browser proxy) — used sequentially as a last resort. */
 async function jinaJson(url: string, deadline?: number): Promise<unknown | null> {
   return safeJson(await jinaFetch(url, undefined, deadline));
@@ -245,7 +336,7 @@ function vendorFrom(json: unknown): string | null {
   return v || null;
 }
 
-function parseProducts(json: unknown): DemoProductOut[] {
+function parseProducts(json: unknown, limit = TARGET_PRODUCTS): DemoProductOut[] {
   const arr =
     json && typeof json === "object" && Array.isArray((json as { products?: unknown }).products)
       ? ((json as { products: ShopifyProduct[] }).products)
@@ -255,8 +346,17 @@ function parseProducts(json: unknown): DemoProductOut[] {
   const ranked = [...arr].sort(
     (a, b) => Number(!a.images?.[0]?.src) - Number(!b.images?.[0]?.src)
   );
-  return ranked
-    .slice(0, 8)
+  // one entry per title before the cap — otherwise repeated listings of the same item
+  // fill all 8 slots and the demo's cart + cross-sell row run out of distinct products
+  const seen = new Set<string>();
+  const distinct = ranked.filter((p) => {
+    const k = String(p.title ?? "").trim().toLowerCase();
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  return distinct
+    .slice(0, limit)
     .map((p) => {
       const v = p.variants?.[0];
       const variant = v?.title && v.title !== "Default Title" ? v.title : "";
@@ -476,7 +576,7 @@ function isBrandLike(s: string): boolean {
   return t.length <= 30 && t.split(/\s+/).length <= 4;
 }
 
-function parseBranding(html: string, base: URL): Omit<Branding, "products" | "currency"> {
+function parseBranding(html: string, base: URL): Omit<Branding, "products" | "currency" | "upsells"> {
   // Prefer og:site_name (a clean brand). Otherwise take the first segment of the
   // <title>, but only split on separators surrounded by whitespace or a pipe/dash —
   // NOT a bare hyphen, so "Post-Surgery Bras … at AnaOno" doesn't become "Post".
@@ -549,6 +649,7 @@ export async function POST(req: Request) {
   const key = url.hostname;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < hit.ttl) {
+    trace("cache", key, `hit, ${hit.data.products.length} products`);
     return NextResponse.json(hit.data);
   }
 
@@ -557,20 +658,32 @@ export async function POST(req: Request) {
 
   // Phase 1 — fast path (Node + curl), concurrent, NO Jina. Handles every store
   // that isn't behind a Node-blocking WAF, with zero rate-limited requests.
-  const [directHtml, directPj, cartJson] = await Promise.all([
+  const [directHtml, directPj, cartJson, collectionsJson] = await Promise.all([
     directText(url.toString(), false),
     directJson(productsUrl),
     directJson(`${url.origin}/cart.js`),
+    directJson(`${url.origin}/collections.json?limit=250`),
   ]);
   let html = directHtml;
   let productsJson = directPj;
 
   let products = parseProducts(productsJson);
+  let feedUrl = productsUrl;
   // Secondary Shopify path (still fast/direct) — some stores 404 /products.json.
   if (products.length === 0) {
     const alt = await directJson(collectionsUrl);
     products = parseProducts(alt);
-    if (products.length > 0) productsJson = alt;
+    if (products.length > 0) { productsJson = alt; feedUrl = collectionsUrl; }
+  }
+  // Too few distinct products on page 1 — read further pages of the same feed.
+  // Add-ons for the upsell slots (direct Shopify reads only), fetched alongside any page top-up.
+  const [toppedUp, upsells] = await Promise.all([
+    products.length > 0 && products.length < TARGET_PRODUCTS ? topUpPages(feedUrl, productsJson) : null,
+    products.length > 0 ? addonProducts(url.origin, collectionsJson) : Promise.resolve([]),
+  ]);
+  if (toppedUp) {
+    productsJson = toppedUp;
+    products = parseProducts(productsJson);
   }
 
   // Phase 2 — Jina fallback (WAF-protected stores). Sequential + products FIRST so
@@ -620,7 +733,7 @@ export async function POST(req: Request) {
     branding.logo = `https://www.google.com/s2/favicons?domain=${url.hostname.replace(/^www\./, "")}&sz=256`;
   }
 
-  const data: Branding = { ...branding, currency, products };
+  const data: Branding = { ...branding, currency, products, upsells };
   // A catalog is what makes a result worth keeping: branding alone means the scrape
   // was blocked, and pinning that for 30 min made every retry return the failure.
   cache.set(key, { data, at: Date.now(), ttl: products.length > 0 ? TTL : FAIL_TTL });

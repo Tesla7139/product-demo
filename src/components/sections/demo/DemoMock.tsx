@@ -16,9 +16,9 @@ import {
   MapPin,
   X,
 } from "lucide-react";
-import type { DemoStore, DemoProduct } from "@/lib/site";
+import { orderProducts, type DemoStore, type DemoProduct } from "@/lib/site";
 import { COUNTRIES, countryByName, lookupPostal } from "@/lib/regions";
-import { readableBrand, dedupeByTitle, dedupeExactTitle } from "@/lib/utils";
+import { readableBrand, dedupeByTitle, dedupeExactTitle, pickUpsells } from "@/lib/utils";
 import { DemoImg } from "./DemoImg";
 import { ThankYouMap } from "./ThankYouMap";
 import { OrderDetails } from "./OrderDetails";
@@ -130,12 +130,16 @@ export function DemoMock({
   const source = priced.length ? priced : store.products;
   // cart: distinct products (base name) so it never shows the same item twice
   const usable = dedupeByTitle(source);
-  const cartProducts = usable.slice(0, 2);
+  const cartProducts = orderProducts(store, usable);
   const cartIds = new Set(cartProducts.map((p) => p.id));
   // cross-sell: keep colour/size variants for variety (4-5+ suggestions), minus cart
   const variety = dedupeExactTitle(source);
   const rest = variety.filter((p) => !cartIds.has(p.id));
-  const upsellPool = rest.length ? rest : usable.slice(1).length ? usable.slice(1) : usable;
+  // upsell engine: the store's add-ons (accessories, straps…) priced well under the order,
+  // else cheaper catalogue items — see pickUpsells
+  const fallbackPool = rest.length ? rest : usable.slice(1).length ? usable.slice(1) : usable;
+  const picked = pickUpsells(store.upsells, cartProducts, fallbackPool);
+  const upsellPool = picked.length ? picked : fallbackPool;
 
   const [items, setItems] = useState<LineItem[]>(() => {
     // never duplicate a cart item with an added upsell of the same title
@@ -244,6 +248,7 @@ export function DemoMock({
     .padStart(2, "0")} seconds`;
 
   const subtotal = useMemo(() => items.reduce((s, i) => s + priceOf(i) * i.qty, 0), [items]);
+  const itemCount = items.reduce((n, i) => n + i.qty, 0);
   const savings = useMemo(
     () => items.reduce((s, i) => s + (i.postPurchase && i.dealPrice != null ? (i.price - i.dealPrice) * i.qty : 0), 0),
     [items]
@@ -683,7 +688,7 @@ export function DemoMock({
               ))}
             </div>
             <div className="mt-5 space-y-1.5 border-t border-border pt-4 text-sm">
-              <Row label={`Subtotal · ${items.reduce((n, i) => n + i.qty, 0)} items`} value={fmt(subtotal)} />
+              <Row label={`Subtotal · ${itemCount} item${itemCount === 1 ? "" : "s"}`} value={fmt(subtotal)} />
               {freeShip ? (
                 <div className="flex items-center justify-between text-neutral-600">
                   <span>Shipping</span>
@@ -963,7 +968,9 @@ function OneTapPanel({
 }) {
   const priced = store.products.filter((p) => (p.price ?? 0) > 0);
   const pool = dedupeByTitle(priced.length ? priced : store.products);
-  const offer = pool[1] ?? pool[0];
+  // upsell engine pick (an add-on priced well under the order); else the 2nd catalogue item
+  const inOrder = orderProducts(store, pool);
+  const offer = pickUpsells(store.upsells, inOrder, pool.filter((p) => !inOrder.includes(p)))[0] ?? pool[1] ?? pool[0];
   const full = offer?.price ?? 12;
   const deal = Math.max(1, Math.round(full * 0.5 * 100) / 100);
   const [secs, setSecs] = useState(9 * 60 + 54);

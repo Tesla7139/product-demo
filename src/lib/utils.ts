@@ -37,6 +37,36 @@ export function dedupeExactTitle<T extends { title?: string }>(items: T[]): T[] 
   });
 }
 
+/** Most an upsell may cost, as a share of the order's value — an easy add-on, not a second big purchase. */
+export const UPSELL_PRICE_SHARE = 0.25;
+/** How many of the cheapest items to offer when nothing fits under the cap. */
+const CHEAPEST_FALLBACK = 3;
+
+/**
+ * Products to offer in upsell slots. Prefers the store's add-ons (accessories,
+ * straps, extras…) over its main catalogue, and keeps only items priced at most
+ * UPSELL_PRICE_SHARE of the order (a ₹45,000 watch → add-ons up to ₹11,250), in
+ * the store's order. When nothing fits under the cap, offers the cheapest few.
+ * Never repeats an item already in the order.
+ */
+export function pickUpsells<T extends { title?: string; price?: number }>(
+  addons: T[] | undefined,
+  inOrder: { title?: string; price?: number; qty?: number }[],
+  catalogue: T[]
+): T[] {
+  const taken = new Set(inOrder.map((p) => (p.title || "").toLowerCase().trim()));
+  const clean = (list: T[]) =>
+    dedupeExactTitle(list.filter((p) => (p.price ?? 0) > 0 && !taken.has((p.title || "").toLowerCase().trim())));
+  const cap = inOrder.reduce((s, p) => s + (p.price ?? 0) * (p.qty ?? 1), 0) * UPSELL_PRICE_SHARE;
+  const capped = (list: T[]) => {
+    const fit = list.filter((p) => (p.price ?? 0) <= cap);
+    return fit.length ? fit : [...list].sort((a, b) => (a.price ?? 0) - (b.price ?? 0)).slice(0, CHEAPEST_FALLBACK);
+  };
+  const own = clean(addons ?? []);
+  if (own.length) return capped(own);
+  return capped(clean(catalogue));
+}
+
 /**
  * A brand color safe to use as a button/fill background on a white surface.
  * If the store's brand is missing or too light (would be white-on-white),

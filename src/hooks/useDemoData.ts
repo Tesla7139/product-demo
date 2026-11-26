@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { mockStore, type DemoProduct, type DemoStore } from "@/lib/site";
+import { mockStore, orderRuleFor, type DemoProduct, type DemoStore } from "@/lib/site";
 
 type Status = "idle" | "loading" | "ready";
 
@@ -11,6 +11,7 @@ type BrandingResponse = {
   logo: string | null;
   currency: string | null;
   products: DemoProduct[];
+  upsells?: DemoProduct[];
 };
 
 /**
@@ -46,6 +47,7 @@ export function useDemoData() {
     const elapsed = Date.now() - started;
     if (elapsed < 4000) await new Promise((r) => setTimeout(r, 4000 - elapsed));
 
+    const rule = orderRuleFor(url);
     setStore({
       ...mockStore,
       brandName: branding?.brandName || deriveBrandName(url) || mockStore.brandName,
@@ -53,6 +55,9 @@ export function useDemoData() {
       logo: branding?.logo || null,
       currency: branding?.currency || currencyFromUrl(url) || mockStore.currency || "USD",
       products: fillProducts(branding?.products),
+      upsells: (branding?.upsells ?? []).filter((p) => !rule.skipUpsells?.test(p.title)),
+      orderSize: rule.size,
+      orderPick: rule.pick,
     });
     setStatus("ready");
   }, []);

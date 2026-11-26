@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Check, ChevronDown } from "lucide-react";
-import type { DemoStore, DemoProduct } from "@/lib/site";
-import { readableBrand, dedupeExactTitle } from "@/lib/utils";
+import { orderProducts, type DemoStore, type DemoProduct } from "@/lib/site";
+import { readableBrand, dedupeExactTitle, pickUpsells } from "@/lib/utils";
 import { DemoImg } from "./DemoImg";
 
 const money = (n: number, currency = "USD") =>
@@ -19,8 +19,12 @@ export function OneTapUpsellMock({ store, onComplete, onViewOrder, accentColor, 
   const pool = dedupeExactTitle(priced.length ? priced : store.products);
   // Up to 3 offers. Skip the first 2 products (those show as the "purchased" order
   // on the status page) so an added offer never duplicates a cart item.
-  const afterCart = pool.slice(2);
-  const offers = (afterCart.length ? afterCart : pool.slice(1).length ? pool.slice(1) : pool).slice(0, 3);
+  const inOrder = orderProducts(store, pool);
+  const afterCart = pool.filter((p) => !inOrder.includes(p));
+  // upsell engine: add-ons priced well under the order, else cheaper catalogue items
+  const fallbackOffers = afterCart.length ? afterCart : pool.slice(1).length ? pool.slice(1) : pool;
+  const picked = pickUpsells(store.upsells, inOrder, fallbackOffers);
+  const offers = (picked.length ? picked : fallbackOffers).slice(0, 3);
 
   const [offerIdx, setOfferIdx] = useState(0);
   const total = offers.length;

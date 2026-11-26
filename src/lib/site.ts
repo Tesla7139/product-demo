@@ -520,7 +520,45 @@ export type DemoStore = {
   logo?: string | null; // absolute URL to the store's logo/favicon (when personalized)
   currency?: string | null; // ISO 4217 code, e.g. "INR", "USD", "GBP"
   products: DemoProduct[];
+  /** The store's add-ons (accessories, straps…) — preferred for upsell slots when present. */
+  upsells?: DemoProduct[];
+  /** How many main products the sample order holds (default 2). */
+  orderSize?: number;
+  /** Which products the sample order holds: the store's first ones (default) or its priciest. */
+  orderPick?: "first" | "priciest";
 };
+
+// Stores whose sample order or upsells differ from the default (the first 2 main
+// products; every add-on) — keyed by hostname without "www.". jaipur.watch: the
+// shopper bought one costly watch, and the upsells are wearable accessories
+// (straps, bracelets, watch roll…), not the table clocks in its accessories collection.
+type OrderRule = { size?: number; pick?: "first" | "priciest"; skipUpsells?: RegExp };
+const ORDER_RULES_BY_HOST: Record<string, OrderRule> = {
+  "jaipur.watch": { size: 1, pick: "priciest", skipUpsells: /\b(clocks?|timepieces?)\b/i },
+};
+export function orderRuleFor(url: string): OrderRule {
+  const host = url.replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0].toLowerCase();
+  return ORDER_RULES_BY_HOST[host] ?? {};
+}
+/** Main products in the store's sample order. */
+export function orderCount(store: { orderSize?: number }): number {
+  return store.orderSize ?? 2;
+}
+/**
+ * The products in the store's sample order, picked from `pool` (already filtered
+ * and de-duped by the caller): never one of its add-ons (accessories belong in the
+ * upsell slots), then its first or priciest products per the store's rule.
+ */
+export function orderProducts<T extends { title?: string; price?: number }>(
+  store: Pick<DemoStore, "upsells" | "orderSize" | "orderPick">,
+  pool: T[]
+): T[] {
+  const addonTitles = new Set((store.upsells ?? []).map((p) => p.title.toLowerCase().trim()));
+  const main = pool.filter((p) => !addonTitles.has((p.title || "").toLowerCase().trim()));
+  const base = main.length ? main : pool;
+  const ranked = store.orderPick === "priciest" ? [...base].sort((a, b) => (b.price ?? 0) - (a.price ?? 0)) : base;
+  return ranked.slice(0, orderCount(store));
+}
 
 // Sample catalog — used when a store's real products can't be read (non-Shopify
 // sites, blocked endpoints). A realistic beauty + fashion mix with product images

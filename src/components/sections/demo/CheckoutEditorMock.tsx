@@ -6,7 +6,7 @@ import {
   MousePointerClick, MousePointerSquareDashed, MoreHorizontal, PanelTop, PlusCircle, ReceiptText, Redo2, Settings, ShoppingCart,
   Smartphone, SquareDashed, Undo2, Wallet,
 } from "lucide-react";
-import type { DemoStore } from "@/lib/site";
+import { orderProducts, type DemoStore } from "@/lib/site";
 import { DEFAULT_ADDR, DEFAULT_COUNTRY, DEFAULT_EMAIL, DEFAULT_PHONE } from "./DemoMock";
 
 // Shopify's checkout editor, opened from Settings → "Add App Block". Mirrors the
@@ -203,7 +203,7 @@ function Thumb({ src, qty }: { src?: string | null; qty: number }) {
 function Preview({ page, store, added }: { page: EditorPage; store: DemoStore; added: boolean }) {
   const currency = store.currency || "USD";
   const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: 2 }).format(n);
-  const items = store.products.filter((p) => (p.price ?? 0) > 0).slice(0, 2);
+  const items = orderProducts(store, store.products.filter((p) => (p.price ?? 0) > 0));
   const total = items.reduce((a, p) => a + p.price, 0);
   const brand = store.brandName || "Your store";
 
@@ -319,7 +319,7 @@ function Preview({ page, store, added }: { page: EditorPage; store: DemoStore; a
               ))}
             </ul>
             <div className="mt-4 space-y-1.5 text-[12.5px] text-neutral-800">
-              <div className="flex justify-between"><span>Subtotal · {items.length} items</span><span>{money(total)}</span></div>
+              <div className="flex justify-between"><span>Subtotal · {items.length} item{items.length === 1 ? "" : "s"}</span><span>{money(total)}</span></div>
               <div className="flex justify-between"><span>Shipping</span><span>Free</span></div>
               <div className="flex justify-between pt-1 text-[15px] font-semibold text-neutral-900"><span>Total</span><span>{money(total)}</span></div>
             </div>
