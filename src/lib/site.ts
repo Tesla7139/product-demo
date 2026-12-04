@@ -592,6 +592,17 @@ export const STATIC_CATALOGS: Record<
         qty: 1,
         image: `${FANATICS_IMG}/kentucky-wildcats/mens-nike-white-kentucky-wildcats-untouchable-hoops-denim-collection-hoodie_ss5_p-205249261+u-cb4hwyaeejqxxnktfwre+v-wmwv5ke9wte8zc6neyhn.png?_hv=2&w=600`,
       },
+          ],
+    // the upsell widget and post-purchase offers: accessories and tees priced well under the jersey
+    upsells: [
+      {
+        id: "lids-yankees-59fifty-red",
+        title: "New York Yankees New Era White Logo 59FIFTY Fitted Hat - Red",
+        variant: "",
+        price: 52.99,
+        qty: 1,
+        image: "/demo/lids-yankees-hat.png", // cropped from lids.com's product photo
+      },
       // sale prices as listed (was $36 / $35 / $56)
       {
         id: "lids-204580359",

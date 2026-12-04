@@ -38,14 +38,14 @@ export function dedupeExactTitle<T extends { title?: string }>(items: T[]): T[] 
 }
 
 /** Most an upsell may cost, as a share of the order's value — an easy add-on, not a second big purchase. */
-export const UPSELL_PRICE_SHARE = 0.25;
+export const UPSELL_PRICE_SHARE = 0.3;
 /** How many of the cheapest items to offer when nothing fits under the cap. */
 const CHEAPEST_FALLBACK = 3;
 
 /**
  * Products to offer in upsell slots. Prefers the store's add-ons (accessories,
  * straps, extras…) over its main catalogue, and keeps only items priced at most
- * UPSELL_PRICE_SHARE of the order (a ₹45,000 watch → add-ons up to ₹11,250), in
+ * UPSELL_PRICE_SHARE of the order (a $180 jersey → add-ons up to $54), in
  * the store's order. When nothing fits under the cap, offers the cheapest few.
  * Never repeats an item already in the order.
  */
