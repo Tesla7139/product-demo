@@ -39,14 +39,14 @@ export function ProfitAdsMock({ store, maxHeight }: { store: DemoStore; maxHeigh
 
   return (
     <div
-      className="no-scrollbar bg-white text-left lg:overflow-y-auto"
+      className="no-scrollbar @container bg-white text-left lg:overflow-y-auto"
       style={maxHeight ? { height: maxHeight } : undefined}
     >
       {/* no store header here: the browser bezel above already shows the store's logo and
           domain. Order summary is a fixed 300px column so the offer side gets the room. */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] @5xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         {/* LEFT: confirmation, partner offer, map */}
-        <div className="flex flex-col gap-4 p-5 lg:border-r lg:border-neutral-200">
+        <div className="flex flex-col gap-4 p-5 lg:border-r lg:border-neutral-200 @5xl:px-10 @5xl:py-7 @5xl:[&>*]:ml-auto @5xl:[&>*]:w-full @5xl:[&>*]:max-w-[600px]">
           <div className="flex items-center gap-3">
             <CircleCheck className="size-10 shrink-0 text-[#155FFF]" strokeWidth={1.5} />
             <div>
@@ -60,19 +60,19 @@ export function ProfitAdsMock({ store, maxHeight }: { store: DemoStore; maxHeigh
               <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,1fr)] overflow-hidden rounded-xl border border-neutral-200 shadow-sm">
                 <div className="flex flex-col">
                 <div className="flex flex-col p-4">
-                  <div className="mb-2 text-center font-serif text-[26px] italic leading-none" style={{ color: OFFER.color }}>
+                  <div className="mb-2 text-center font-serif text-[24px] italic leading-none" style={{ color: OFFER.color }}>
                     {OFFER.brand}
                   </div>
-                  <div className="text-base font-bold leading-snug text-neutral-900">{OFFER.headline}</div>
-                  <p className="mt-1.5 text-sm leading-snug text-neutral-600">{OFFER.body}</p>
-                  <span className="mt-1.5 text-xs text-neutral-500 underline">Terms &amp; Conditions</span>
+                  <div className="text-sm font-bold leading-snug text-neutral-900">{OFFER.headline}</div>
+                  <p className="mt-1 text-[13px] leading-snug text-neutral-600">{OFFER.body}</p>
+                  <span className="mt-1.5 text-[11px] text-neutral-500 underline">Terms &amp; Conditions</span>
 
                   <div className="mt-4 flex items-center gap-3">
                     <button
                       type="button"
                       onClick={() => setClaimed(true)}
                       disabled={claimed}
-                      className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-semibold text-white transition-colors ${
+                      className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-[13px] font-semibold text-white transition-colors ${
                         claimed ? "bg-emerald-600" : "bg-neutral-900 hover:bg-neutral-800"
                       }`}
                     >
@@ -82,14 +82,14 @@ export function ProfitAdsMock({ store, maxHeight }: { store: DemoStore; maxHeigh
                     <button
                       type="button"
                       disabled
-                      className="shrink-0 cursor-not-allowed whitespace-nowrap text-sm text-neutral-400 underline"
+                      className="shrink-0 cursor-not-allowed whitespace-nowrap text-[13px] text-neutral-400 underline"
                     >
                       Next Offer
                     </button>
                   </div>
                   {claimed && <p className="mt-2 text-xs text-emerald-700">Check your email for your Stillwater code.</p>}
                 </div>
-                <div className="mt-auto flex items-center justify-center gap-1.5 whitespace-nowrap border-t border-neutral-100 py-2 text-xs text-neutral-500">
+                <div className="mt-auto flex items-center justify-center gap-1.5 whitespace-nowrap border-t border-neutral-100 py-2 text-[11px] text-neutral-500">
                   Powered by <span className="font-bold tracking-wide text-neutral-800">CLICKPOST</span>
                   <span className="text-neutral-300">|</span>
                   <span className="underline">Privacy Policy</span>
@@ -105,7 +105,7 @@ export function ProfitAdsMock({ store, maxHeight }: { store: DemoStore; maxHeigh
         </div>
 
         {/* RIGHT: order summary */}
-        <aside className="bg-neutral-50 p-5">
+        <aside className="bg-neutral-50 p-5 @5xl:px-10 @5xl:py-7 @5xl:[&>*]:max-w-[420px]">
           <div className="flex flex-col gap-3">
             {items.map((p) => (
               <div key={p.id} className="flex items-start gap-3">
