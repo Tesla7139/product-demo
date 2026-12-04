@@ -8,7 +8,7 @@ import { DEFAULT_ADDR, DEFAULT_EMAIL, DEFAULT_PHONE, DEFAULT_COUNTRY } from "./D
 import { DemoImg } from "./DemoImg";
 
 const money = (n: number, currency = "USD") =>
-  new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+  new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: n % 1 === 0 ? 0 : 2 }).format(n);
 
 // same customer/order details as the main order-editing window
 const CUSTOMER = `${DEFAULT_ADDR.first} ${DEFAULT_ADDR.last}`;

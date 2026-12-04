@@ -44,7 +44,7 @@ const FLAGGED_ADDR: Addr = DEFAULT_ADDR;
 const VERIFIED_ADDR: Addr = { first: "Tucker", last: "Briggs", line1: "4563 Coronado Drive", city: "Oceanside", state: "California", zip: "92057-3812" };
 
 const money = (n: number, currency = "USD") =>
-  new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+  new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: n % 1 === 0 ? 0 : 2 }).format(n);
 
 let counter = 0;
 const uid = () => `li-${counter++}`;
@@ -329,7 +329,7 @@ export function DemoMock({
   };
 
   const addUpsell = (p: DemoProduct, discounted = true) => {
-    const charge = discounted ? Math.max(1, Math.round(p.price * 0.5)) : p.price;
+    const charge = discounted ? Math.max(1, Math.round(p.price * 50) / 100) : p.price;
     onUpsellAdded?.();
     setProcessing("Syncing with your order…");
     window.setTimeout(() => {

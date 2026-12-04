@@ -5,7 +5,7 @@ import type { DemoStore, DemoProduct } from "@/lib/site";
 import { DemoImg } from "./DemoImg";
 
 const money = (n: number, currency = "USD") =>
-  new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+  new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: n % 1 === 0 ? 0 : 2 }).format(n);
 
 function ProductImg({ src, alt }: { src?: string | null; alt: string }) {
   return <DemoImg src={src} alt={alt} className="size-full object-cover" />;
@@ -34,7 +34,7 @@ export function ThankYouProducts({
   addBtnRef?: React.RefObject<HTMLButtonElement | null>;
 }) {
   const fmt = (n: number) => money(n, store.currency || "USD");
-  const deal = (n: number) => Math.max(1, Math.round(n * 0.5)); // post-purchase offer = 50% off
+  const deal = (n: number) => Math.max(1, Math.round(n * 50) / 100); // post-purchase offer = 50% off, to the cent
 
   if (layout === "page") {
     return (

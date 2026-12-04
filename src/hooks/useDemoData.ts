@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { mockStore, orderRuleFor, type DemoProduct, type DemoStore } from "@/lib/site";
+import { mockStore, orderRuleFor, hostOf, STATIC_CATALOGS, type DemoProduct, type DemoStore } from "@/lib/site";
 
 type Status = "idle" | "loading" | "ready";
 
@@ -30,16 +30,23 @@ export function useDemoData() {
     setStatus("loading");
 
     const started = Date.now();
+    // a store we can't read but have real products and branding for — skip the slow
+    // scrape (lids.com takes ~35s to fail through every fallback)
+    const known = STATIC_CATALOGS[hostOf(url)];
     let branding: BrandingResponse | null = null;
-    try {
-      const res = await fetch("/api/demo", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url }),
-      });
-      if (res.ok) branding = (await res.json()) as BrandingResponse;
-    } catch {
-      branding = null;
+    if (known?.brandName) {
+      branding = { brandName: known.brandName, brandColor: null, logo: known.logo ?? null, currency: known.currency ?? null, products: known.products, upsells: known.upsells };
+    } else {
+      try {
+        const res = await fetch("/api/demo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url }),
+        });
+        if (res.ok) branding = (await res.json()) as BrandingResponse;
+      } catch {
+        branding = null;
+      }
     }
 
     // keep the reveal feeling crafted (min ~4s even if the fetch is instant) so the
@@ -48,14 +55,16 @@ export function useDemoData() {
     if (elapsed < 4000) await new Promise((r) => setTimeout(r, 4000 - elapsed));
 
     const rule = orderRuleFor(url);
+    // a store we couldn't read but have real products for (STATIC_CATALOGS)
+    const fixed = branding?.products?.length ? null : STATIC_CATALOGS[hostOf(url)];
     setStore({
       ...mockStore,
       brandName: branding?.brandName || deriveBrandName(url) || mockStore.brandName,
       brandColor: branding?.brandColor || mockStore.brandColor,
       logo: branding?.logo || null,
-      currency: branding?.currency || currencyFromUrl(url) || mockStore.currency || "USD",
-      products: fillProducts(branding?.products),
-      upsells: (branding?.upsells ?? []).filter((p) => !rule.skipUpsells?.test(p.title)),
+      currency: branding?.currency || fixed?.currency || currencyFromUrl(url) || mockStore.currency || "USD",
+      products: fillProducts(fixed?.products ?? branding?.products),
+      upsells: (fixed?.upsells ?? branding?.upsells ?? []).filter((p) => !rule.skipUpsells?.test(p.title)),
       orderSize: rule.size,
       orderPick: rule.pick,
     });

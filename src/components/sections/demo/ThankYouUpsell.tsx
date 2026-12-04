@@ -7,7 +7,7 @@ import { TooGoodToMiss } from "./TooGoodToMiss";
 import { DemoImg } from "./DemoImg";
 
 const money = (n: number, currency = "USD") =>
-  new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+  new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: n % 1 === 0 ? 0 : 2 }).format(n);
 
 function Img({ src, className }: { src?: string | null; className: string }) {
   return <DemoImg src={src} className={className} />;

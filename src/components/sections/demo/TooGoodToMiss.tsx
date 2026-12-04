@@ -4,7 +4,7 @@ import type { DemoStore, DemoProduct } from "@/lib/site";
 import { DemoImg } from "./DemoImg";
 
 const money = (n: number, currency = "USD") =>
-  new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+  new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: n % 1 === 0 ? 0 : 2 }).format(n);
 
 /** A single discounted "Too good to miss!" featured deal. */
 export function TooGoodToMiss({
@@ -19,7 +19,7 @@ export function TooGoodToMiss({
   onAdd: (p: DemoProduct) => void;
 }) {
   const fmt = (n: number) => money(n, store.currency || "USD");
-  const deal = Math.max(1, Math.round(product.price * 0.5));
+  const deal = Math.max(1, Math.round(product.price * 50) / 100);
 
   return (
     <div className="rounded-xl border border-border p-4">

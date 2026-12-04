@@ -8,7 +8,7 @@ import { readableBrand, dedupeExactTitle, pickUpsells } from "@/lib/utils";
 import { DemoImg } from "./DemoImg";
 
 const money = (n: number, currency = "USD") =>
-  new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+  new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: n % 1 === 0 ? 0 : 2 }).format(n);
 
 export function OneTapUpsellMock({ store, onComplete, onViewOrder, accentColor, addBtnRef, offerRef, onAdded }: { store: DemoStore; onComplete?: (added: DemoProduct[]) => void; onViewOrder?: () => void; accentColor?: string; addBtnRef?: React.RefObject<HTMLButtonElement | null>; offerRef?: React.RefObject<HTMLDivElement | null>; onAdded?: () => void }) {
   const brand = readableBrand(store.brandColor || accentColor);
@@ -42,7 +42,7 @@ export function OneTapUpsellMock({ store, onComplete, onViewOrder, accentColor, 
   const [showSizes, setShowSizes] = useState(false);
   const selectedVariant = variantList[selectedIdx] ?? variantList[0];
   const full = selectedVariant?.price ?? offer?.price ?? 0;
-  const deal = Math.round(full * 0.5);
+  const deal = Math.round(full * 50) / 100;
 
   const [secs, setSecs] = useState(9 * 60 + 54);
   useEffect(() => {

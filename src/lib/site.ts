@@ -535,11 +535,91 @@ export type DemoStore = {
 type OrderRule = { size?: number; pick?: "first" | "priciest"; skipUpsells?: RegExp };
 const ORDER_RULES_BY_HOST: Record<string, OrderRule> = {
   "jaipur.watch": { size: 1, pick: "priciest", skipUpsells: /\b(clocks?|timepieces?)\b/i },
+  "lids.com": { size: 1, pick: "priciest" },
 };
-export function orderRuleFor(url: string): OrderRule {
-  const host = url.replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0].toLowerCase();
-  return ORDER_RULES_BY_HOST[host] ?? {};
+/** A store URL's hostname, lower-cased and without "www.". */
+export function hostOf(url: string): string {
+  return url.replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0].toLowerCase();
 }
+export function orderRuleFor(url: string): OrderRule {
+  return ORDER_RULES_BY_HOST[hostOf(url)] ?? {};
+}
+
+// Real products for stores whose site can't be read (bot walls, non-Shopify), used
+// when /api/demo comes back without a catalogue. Keyed by hostname without "www.";
+// titles and prices as listed on the store, images from its own CDN.
+const FANATICS_IMG = "https://images.footballfanatics.com";
+// With brandName set, the demo uses this entry directly and skips the scrape.
+export const STATIC_CATALOGS: Record<
+  string,
+  { brandName?: string; logo?: string; currency?: string; products: DemoProduct[]; upsells?: DemoProduct[] }
+> = {
+  // lids.com: Fanatics platform behind Akamai — blocks direct reads and Jina alike
+  "lids.com": {
+    brandName: "Lids",
+    logo: "https://www.lids.com/content/assets/appleicon180x180-1727379056997.png",
+    currency: "USD",
+    products: [
+      {
+        id: "lids-204143562",
+        title: "Manchester City x C.P. Company Puma Fourth 2026/27 Authentic Jersey - Orange",
+        variant: "",
+        price: 180,
+        qty: 1,
+        image: `${FANATICS_IMG}/manchester-city/mens-puma-orange-manchester-city-x-cp-company-fourth-2026/27-authentic-jersey_ss5_p-204143562+u-iplvzvdknfe9a3yqyn6e+v-8h38pcvkvvddexpfkizp.jpg?_hv=2&w=600`,
+      },
+      {
+        id: "lids-204143561",
+        title: "Manchester City x C.P. Company Puma Fourth 2026/27 Replica Jersey - Orange",
+        variant: "",
+        price: 120,
+        qty: 1,
+        image: `${FANATICS_IMG}/manchester-city/mens-puma-orange-manchester-city-x-cp-company-fourth-2026/27-replica-jersey_ss5_p-204143561+u-v7kpcxheaidjnen3hyh3+v-xycmae6tnuucyh1du4fh.jpg?_hv=2&w=600`,
+      },
+      {
+        id: "lids-205195802",
+        title: "Virginia Cavaliers Nike Cavman Basketball Fleece Hoodie - Navy",
+        variant: "",
+        price: 90,
+        qty: 1,
+        image: `${FANATICS_IMG}/virginia-cavaliers/mens-nike-navy-virginia-cavaliers-cavman-basketball-fleece-hoodie_ss5_p-205195802+u-jgq611kfukxpq9bzrsu2+v-x0dmvdvpji2gh2qhum1w.jpg?_hv=2&w=600`,
+      },
+      {
+        id: "lids-205249261",
+        title: "Kentucky Wildcats Nike Untouchable Hoops Denim Collection Hoodie - White",
+        variant: "",
+        price: 89.99,
+        qty: 1,
+        image: `${FANATICS_IMG}/kentucky-wildcats/mens-nike-white-kentucky-wildcats-untouchable-hoops-denim-collection-hoodie_ss5_p-205249261+u-cb4hwyaeejqxxnktfwre+v-wmwv5ke9wte8zc6neyhn.png?_hv=2&w=600`,
+      },
+      // sale prices as listed (was $36 / $35 / $56)
+      {
+        id: "lids-204580359",
+        title: "England National Team 1863FC Mono Badge Long Sleeve T-Shirt - Navy",
+        variant: "",
+        price: 28.8,
+        qty: 1,
+        image: `${FANATICS_IMG}/england-national-team/mens-1863fc-navy-england-national-team-mono-badge-long-sleeve-t-shirt_ss5_p-204580359+u-txyg3sripvkbuknur0n9+v-dlb0gexwg48oczuqs680.jpg?_hv=2&w=600`,
+      },
+      {
+        id: "lids-203587817",
+        title: "England National Team Nike 2026 Core T-Shirt - Navy",
+        variant: "",
+        price: 23.74,
+        qty: 1,
+        image: `${FANATICS_IMG}/england-national-team/mens-nike-navy-england-national-team-2026-core-t-shirt_ss5_p-203587817+u-mcb74c4rrtmaflsh3mzs+v-njhghqxzgfikxe7bd7sw.png?_hv=2&w=600`,
+      },
+      {
+        id: "lids-204580368",
+        title: "England National Team 1863FC Athletic Wordmark Fleece Hoodie - Navy",
+        variant: "",
+        price: 44.8,
+        qty: 1,
+        image: `${FANATICS_IMG}/england-national-team/mens-1863fc-navy-england-national-team-athletic-wordmark-fleece-hoodie_ss5_p-204580368+u-myc69h1qgbqtu3cdtdt6+v-ygcvcoe23pxtxomegu5f.jpg?_hv=2&w=600`,
+      },
+    ],
+  },
+};
 /** Main products in the store's sample order. */
 export function orderCount(store: { orderSize?: number }): number {
   return store.orderSize ?? 2;
