@@ -96,7 +96,10 @@ function normalizeUrl(raw: string): URL | null {
 
 /** True when a response body is a Cloudflare/WAF challenge instead of real content. */
 function isChallenge(text: string): boolean {
-  return /Just a moment|challenge-platform|cf-browser-verification|Attention Required/i.test(text.slice(0, 2500));
+  // Cloudflare challenges, and Akamai-style "Access Denied" block pages (lids.com)
+  return /Just a moment|challenge-platform|cf-browser-verification|Attention Required|<title>\s*Access Denied\s*<\/title>|You don't have permission to access/i.test(
+    text.slice(0, 2500)
+  );
 }
 
 /** Read a capped amount of the body (whole for JSON; up to </head> for HTML). */
@@ -195,13 +198,19 @@ async function jinaFetch(url: string, format?: "html", deadline?: number): Promi
   const timer = setTimeout(() => controller.abort(), budget);
   const started = Date.now();
   try {
-    const headers: Record<string, string> = { "User-Agent": BROWSER_HEADERS["User-Agent"] };
-    if (format) headers["X-Return-Format"] = format;
-    if (JINA_KEY) headers["Authorization"] = `Bearer ${JINA_KEY}`;
-    const res = await fetch(`https://r.jina.ai/${url}`, { signal: controller.signal, headers });
-    const text = await res.text();
-    const challenged = !!text && isChallenge(text);
-    trace("jina", url, `${res.status} ${text.length}B in ${Date.now() - started}ms key=${JINA_KEY ? "yes" : "no"}${challenged ? " challenge" : ""}${res.ok ? "" : ` body=${text.slice(0, 200).replace(/\s+/g, " ")}`}`);
+    const read = async (withKey: boolean) => {
+      const headers: Record<string, string> = { "User-Agent": BROWSER_HEADERS["User-Agent"] };
+      if (format) headers["X-Return-Format"] = format;
+      if (withKey) headers["Authorization"] = `Bearer ${JINA_KEY}`;
+      const res = await fetch(`https://r.jina.ai/${url}`, { signal: controller.signal, headers });
+      const text = await res.text();
+      const challenged = !!text && isChallenge(text);
+      trace("jina", url, `${res.status} ${text.length}B in ${Date.now() - started}ms key=${withKey ? "yes" : "no"}${challenged ? " challenge" : ""}${res.ok ? "" : ` body=${text.slice(0, 200).replace(/\s+/g, " ")}`}`);
+      return { res, text, challenged };
+    };
+    let { res, text, challenged } = await read(!!JINA_KEY);
+    // 402 = the key's balance ran out: the keyless free tier (lower rate limit) still reads pages
+    if (res.status === 402 && JINA_KEY) ({ res, text, challenged } = await read(false));
     if (!res.ok) return null;
     if (!text || challenged) return null;
     return text;
