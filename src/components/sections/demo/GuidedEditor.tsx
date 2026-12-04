@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { BarChart3, Check, ChevronDown, ChevronRight, Globe, MapPin, PanelLeftClose, PanelLeftOpen, Pencil, Play, Settings, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
+import { BarChart3, Check, ChevronDown, CircleDollarSign, ChevronRight, Globe, MapPin, PanelLeftClose, PanelLeftOpen, Pencil, Play, Settings, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
 import type { DemoStore, DemoProduct } from "@/lib/site";
 import type { Addr } from "./DemoMock";
 import { DemoMock } from "./DemoMock";
@@ -10,13 +10,14 @@ import { OneTapUpsellMock } from "./OneTapUpsellMock";
 import { EUWithdrawalMock } from "./EUWithdrawalMock";
 import { AnalyticsMock } from "./AnalyticsMock";
 import { SettingsMock } from "./SettingsMock";
+import { ProfitAdsMock } from "./ProfitAdsMock";
 import { TourOverlay, type TourRect } from "./TourOverlay";
 import { ShopifyAppStoreBadge } from "./ShopifyAppStoreBadge";
 import { BuiltForShopifyBadge } from "./BuiltForShopifyBadge";
 
 const APP_URL = "https://apps.shopify.com/clickpost-order-edit-cancel";
 
-type Tab = "editing" | "upsell" | "address" | "cancel" | "eu-withdrawal" | "analytics" | "config";
+type Tab = "editing" | "upsell" | "address" | "cancel" | "eu-withdrawal" | "profit" | "analytics" | "config";
 type Tour = "editing" | "upsell" | "address" | "eu-withdrawal";
 type Section = "contact" | "shipping" | "order" | "discount" | "cancel";
 
@@ -27,6 +28,8 @@ const CORRECTED_ADDRESS: Partial<Addr> = { line1: "1820 Seacrest Blvd", city: "C
 const NAV_FEATURES: { key: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { key: "editing", label: "Order editing", icon: Pencil },
   { key: "upsell", label: "Post-purchase upsell", icon: TrendingUp },
+  // no guided tour — a partner brand's offer on the thank-you page
+  { key: "profit", label: "ClickPost Profit", icon: CircleDollarSign },
   { key: "address", label: "Address validation", icon: MapPin },
   { key: "eu-withdrawal", label: "EU withdrawal", icon: ShieldCheck },
   // no guided tour — these just show their screen
@@ -383,6 +386,9 @@ const FINALE: Record<Tab, { action: string; brand?: string; stat?: string }> = {
     action: "handle cancellations",
     brand: "Gladful",
     stat: "saw far fewer cancelled orders once shoppers could self-edit instead.",
+  },
+  profit: {
+    action: "earn from every thank-you page",
   },
   analytics: {
     action: "track every edit and upsell",
@@ -1251,6 +1257,7 @@ export function GuidedEditor({ store }: { store: DemoStore }) {
                 {tab === "cancel" && (
                   <DemoMock store={store} initialOpen="cancel" forceOpen="cancel" maxHeight={bodyH} />
                 )}
+                {tab === "profit" && <ProfitAdsMock store={store} maxHeight={bodyH} />}
                 {tab === "analytics" && <AnalyticsMock store={store} embedded withHome maxHeight={bodyH} />}
                 {tab === "config" && <SettingsMock store={store} maxHeight={bodyH} />}
               </motion.div>
