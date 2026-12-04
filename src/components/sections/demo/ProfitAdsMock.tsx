@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { Check, CircleCheck, Globe, ShoppingBag } from "lucide-react";
 import { orderProducts, type DemoStore } from "@/lib/site";
 import { dedupeByTitle } from "@/lib/utils";
@@ -36,7 +35,6 @@ export function ProfitAdsMock({ store, maxHeight }: { store: DemoStore; maxHeigh
   const subtotal = items.reduce((s, p) => s + (p.price ?? 0) * (p.qty ?? 1), 0);
 
   const [claimed, setClaimed] = useState(false);
-  const [dismissed, setDismissed] = useState(false); // "Next Offer" with only one offer: hide the card
 
   return (
     <div
@@ -69,31 +67,9 @@ export function ProfitAdsMock({ store, maxHeight }: { store: DemoStore; maxHeigh
           </div>
 
           {/* the partner offer card */}
-          <AnimatePresence initial={false} mode="wait">
-            {dismissed ? (
-              <motion.div
-                key="dismissed"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="flex items-center justify-between rounded-xl border border-dashed border-neutral-300 px-4 py-3 text-[13px] text-neutral-500"
-              >
-                No more offers right now.
-                <button type="button" onClick={() => setDismissed(false)} className="font-medium text-neutral-800 underline">
-                  Show offer again
-                </button>
-              </motion.div>
-            ) : (
-              /* the partner offer card: copy left (~60%), photo right (~40%), the photo
-                 always filling the card's full height so the two stay in proportion */
-              <motion.div
-                key="offer"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2 }}
-                className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] overflow-hidden rounded-xl border border-neutral-200 shadow-sm"
-              >
+              {/* copy left (~60%), photo right (~40%), the photo always filling the
+                  card's full height so the two stay in proportion */}
+              <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] overflow-hidden rounded-xl border border-neutral-200 shadow-sm">
                 <div className="flex flex-col p-4">
                   <div className="mb-2 text-center font-serif text-[26px] italic leading-none" style={{ color: OFFER.color }}>
                     {OFFER.brand}
@@ -113,10 +89,11 @@ export function ProfitAdsMock({ store, maxHeight }: { store: DemoStore; maxHeigh
                     >
                       {claimed ? (<><Check className="size-4 shrink-0" strokeWidth={3} /> Claimed</>) : "Claim Offer"}
                     </button>
+                    {/* only one partner offer for now, so there's no next one to show */}
                     <button
                       type="button"
-                      onClick={() => setDismissed(true)}
-                      className="shrink-0 whitespace-nowrap text-[13px] text-neutral-700 underline hover:text-neutral-950"
+                      disabled
+                      className="shrink-0 cursor-not-allowed whitespace-nowrap text-[13px] text-neutral-400 underline"
                     >
                       Next Offer
                     </button>
@@ -132,9 +109,7 @@ export function ProfitAdsMock({ store, maxHeight }: { store: DemoStore; maxHeigh
                   <span className="text-neutral-300">|</span>
                   <span className="underline">Privacy Policy</span>
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+              </div>
 
           <ThankYouMap city={DEFAULT_ADDR.city} region={DEFAULT_ADDR.state} />
         </div>
