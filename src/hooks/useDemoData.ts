@@ -63,7 +63,8 @@ export function useDemoData() {
       brandColor: branding?.brandColor || mockStore.brandColor,
       logo: branding?.logo || null,
       currency: branding?.currency || fixed?.currency || currencyFromUrl(url) || mockStore.currency || "USD",
-      products: fillProducts(fixed?.products ?? branding?.products),
+      // a fixed catalogue (STATIC_CATALOGS) is the store's real range, so never pad it with samples
+      products: known || fixed ? (fixed ?? known)!.products : fillProducts(branding?.products),
       upsells: (fixed?.upsells ?? branding?.upsells ?? []).filter((p) => !rule.skipUpsells?.test(p.title)),
       orderSize: rule.size,
       orderPick: rule.pick,

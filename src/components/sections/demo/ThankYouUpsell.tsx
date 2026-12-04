@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import type { DemoStore, DemoProduct } from "@/lib/site";
+import { dedupeExactTitle } from "@/lib/utils";
 import { TooGoodToMiss } from "./TooGoodToMiss";
 import { DemoImg } from "./DemoImg";
 
@@ -61,6 +62,7 @@ export function ThankYouUpsell({
   store,
   brand,
   products,
+  moreProducts,
   onAdd,
   gridRef,
   addBtnRef,
@@ -72,6 +74,8 @@ export function ThankYouUpsell({
   store: DemoStore;
   brand: string;
   products: DemoProduct[];
+  /** The rest of the store's catalogue (not in the order), to fill "Add More Items". */
+  moreProducts?: DemoProduct[];
   onAdd: (p: DemoProduct, discounted: boolean) => void;
   gridRef?: React.RefObject<HTMLDivElement | null>;
   addBtnRef?: React.RefObject<HTMLButtonElement | null>;
@@ -90,9 +94,16 @@ export function ThankYouUpsell({
 
   // split the pool so the "best sellers" (shipping box) and "add more" use different products
   const pool = products.length > 1 ? products.slice(0, -1) : products; // keep `featured` for the deal
-  const half = Math.max(1, Math.ceil(pool.length / 2));
-  const bestSellers = pool.slice(0, half);
-  const moreItems = pool.slice(half).length ? pool.slice(half) : pool;
+  // best sellers: the upsell picks (up to 4); "Add More Items" gets the rest of the store
+  const BEST_SELLERS = 4;
+  const bestSellers = pool.slice(0, BEST_SELLERS);
+  // "Add More Items" browses the store: leftover upsells, then its other products —
+  // never one already shown in the best sellers or the deal
+  const shown = new Set([...bestSellers, featured].filter(Boolean).map((p) => p.title.toLowerCase().trim()));
+  const browse = dedupeExactTitle([...pool.slice(BEST_SELLERS), ...(moreProducts ?? [])]).filter(
+    (p) => !shown.has(p.title.toLowerCase().trim())
+  );
+  const moreItems = browse.length ? browse : pool;
 
   const currency = store.currency || "USD";
 

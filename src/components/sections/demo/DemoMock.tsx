@@ -413,7 +413,7 @@ export function DemoMock({
             {/* cross-sell (thank-you page style) */}
             {upsellFirst && !cancelled && (
               <div className="mb-4">
-                <ThankYouUpsell store={store} brand="#111827" products={upsellPool} onAdd={(p, discounted) => addUpsell(p, discounted)} gridRef={tourRefs?.upsellRow} addBtnRef={tourRefs?.upsellAddBtn} shipBoxRef={tourRefs?.upsellShipBox} shipAddBtnRef={tourRefs?.upsellShipAddBtn} subtotal={subtotal} freeShipAt={freeShipAt} />
+                <ThankYouUpsell store={store} brand="#111827" products={upsellPool} moreProducts={rest} onAdd={(p, discounted) => addUpsell(p, discounted)} gridRef={tourRefs?.upsellRow} addBtnRef={tourRefs?.upsellAddBtn} shipBoxRef={tourRefs?.upsellShipBox} shipAddBtnRef={tourRefs?.upsellShipAddBtn} subtotal={subtotal} freeShipAt={freeShipAt} />
               </div>
             )}
 
